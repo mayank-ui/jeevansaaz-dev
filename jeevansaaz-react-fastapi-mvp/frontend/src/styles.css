@@ -176,3 +176,59 @@ footer{background:#6a2921;color:#f4e7d2}
  .approved-hero-bottom{left:20px;bottom:12px}
  .featured-service-grid{grid-template-columns:1fr}
 }
+
+
+/* Jeevansaaz final launch polish — approved mauve editorial direction */
+:root{color:#373443;background:#f8f7f5}
+.topbar{background:#f8f7f5;color:#3b3947;border-bottom:1px solid #dedbe0}
+.brand,.brand small{color:#373443}.brand-mark{color:#c5aa79;border-color:#c5aa79}
+.nav{color:#565260}.nav-cta{color:#373443!important;border-color:#c5aa79}
+.approved-hero{background:linear-gradient(115deg,#343342 0%,#464454 58%,#555160 100%);color:#f5f2f4;height:620px;min-height:620px}
+.approved-hero:before{background:radial-gradient(ellipse at 12% 85%,#716b8055 0,transparent 45%),radial-gradient(ellipse at 80% 28%,#aaa0bc22 0,transparent 38%)}
+.temple-arch-photo{opacity:.10;mix-blend-mode:screen;filter:grayscale(1)}
+.approved-hero-copy{padding-left:clamp(50px,8vw,125px);padding-bottom:22px}
+.approved-hero h1{font-size:clamp(58px,6vw,82px);color:#f7f4f5;letter-spacing:-2px}
+.devotional-mantra{color:#d4c19c;font-size:16px;letter-spacing:2px;margin:0 0 25px 4px}
+.hero-subtitle{color:#e7e1e7;margin:12px 0 0 4px;font:400 21px/1.5 'Playfair Display',serif}
+.hero-subtitle strong{font-weight:500;color:#d8c4a0;font-size:27px}
+.approved-hero .hero-text{color:#e0dce4;margin:25px 0 25px 4px;max-width:440px;font-size:15px;line-height:1.85}
+.approved-hero .hero-buttons{margin-left:4px}
+.primary-btn,.gold-button{background:#c6aa7c!important;color:#302d38!important;border:1px solid #c6aa7c!important}
+.text-btn{color:#eee8ef!important}
+.approved-hero-photo{height:520px;padding-right:7%;align-self:center}
+.approved-hero-photo>img{height:465px;width:min(100%,470px);object-fit:cover;object-position:50% 32%;border:1px solid #c6aa7c;border-radius:0;mask-image:none;box-shadow:0 18px 50px #17162255}
+.hanuman-watermark{color:#c6aa7c;opacity:.10}
+.hero-photo-caption{background:#f5f2ee;color:#373443;border:1px solid #c6aa7c;right:7%;bottom:30px}
+.approved-sacred-still-life,.bell-ram-art,.hero-bell,.approved-hero-bottom{display:none}
+.featured-services-strip{background:#f1eff1;color:#403d49;padding:26px clamp(24px,8vw,120px) 34px}
+.featured-title h2{color:#403d49;font-size:30px}
+.featured-title span{color:#b69a6c}
+.featured-service-grid>a{background:#fbfaf8;border:1px solid #e4e0e4;border-radius:2px;box-shadow:none}
+.featured-service-grid strong{color:#403d49}.featured-service-grid small{color:#77717c}
+.featured-icon{background:#f3f0f2;color:#a58b62;box-shadow:inset 0 0 0 1px #d5c5a8}
+.daily{background:#efedf1;color:#403d49}
+.daily-card{background:linear-gradient(145deg,#393747,#514d60);border:1px solid #c6aa7c;box-shadow:0 18px 38px #25233130}
+.intro,.reader-feature,.services,.interactive,.booking-section,.faq{background:#f8f7f5}
+.intro h2,.reader-feature-copy h2,.section-heading h2,.booking-section h2,.faq h2{color:#403d49}
+.service-card,.pick-layout>div,.booking-form,.faq-item{background:#fff;border:1px solid #e5e1e5;box-shadow:0 8px 24px #39334208}
+.service-symbol{color:#a58b62;background:#f3f0f2}
+.journey{background:#eeebf0;color:#403d49}
+.journey .section-heading h2{color:#403d49}.step{border-color:#d8d2dc}
+footer{background:#302e3a;color:#f3f0f2}
+.footer-main>p,.footer-bottom{color:#c9c4cf}
+@media(max-width:1100px){.approved-hero-copy{padding-left:55px}.approved-hero-photo{padding-right:3%}}
+@media(max-width:700px){
+ .approved-hero{height:auto;min-height:0;padding:45px 22px 45px;display:flex;flex-direction:column;gap:15px}
+ .temple-arch-photo{opacity:.06}
+ .approved-hero-copy{padding:0 4px;max-width:none}
+ .approved-hero h1{font-size:clamp(48px,13vw,65px)}
+ .devotional-mantra{font-size:14px;margin:0 0 18px}
+ .hero-subtitle{font-size:19px;margin-left:0}.hero-subtitle strong{font-size:25px}
+ .approved-hero .hero-text{margin:18px 0;font-size:14px}
+ .approved-hero .hero-buttons{margin:0}
+ .approved-hero-photo{height:380px;width:100%;padding:0 24px;justify-content:center}
+ .approved-hero-photo>img{height:350px;width:100%;max-width:420px;object-position:50% 32%}
+ .hero-photo-caption{right:18px;bottom:5px}
+ .featured-services-strip{padding:22px 18px}
+ .featured-title h2{font-size:25px}
+}
