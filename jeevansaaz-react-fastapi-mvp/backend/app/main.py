@@ -13,10 +13,16 @@ SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
 ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "").strip().lower()
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
 JWT_SECRET = os.getenv("ADMIN_JWT_SECRET", "")
-FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "http://localhost:5173")
+FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "https://jeevansaaz-dev.pages.dev,https://jeevansaaz-web.mayank-kit2012.workers.dev,http://localhost:5173")
 
 app = FastAPI(title="Jeevansaaz API", version="2.0.0", description="React + FastAPI booking API for Jeevansaaz")
-app.add_middleware(CORSMiddleware, allow_origins=[x.strip() for x in FRONTEND_ORIGIN.split(",") if x.strip()] or ["http://localhost:5173"], allow_credentials=True, allow_methods=["GET", "POST", "PATCH", "OPTIONS"], allow_headers=["Authorization", "Content-Type"])
+configured_origins = [x.strip().rstrip("/") for x in FRONTEND_ORIGIN.split(",") if x.strip()]
+allowed_origins = list(dict.fromkeys(configured_origins + [
+    "https://jeevansaaz-dev.pages.dev",
+    "https://jeevansaaz-web.mayank-kit2012.workers.dev",
+    "http://localhost:5173",
+]))
+app.add_middleware(CORSMiddleware, allow_origins=allowed_origins, allow_credentials=True, allow_methods=["GET", "POST", "PATCH", "OPTIONS"], allow_headers=["Authorization", "Content-Type"])
 
 class BookingCreate(BaseModel):
     customer_name: str = Field(min_length=2, max_length=120)
