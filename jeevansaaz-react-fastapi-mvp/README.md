@@ -1,58 +1,36 @@
-# Jeevansaaz — React + FastAPI MVP (Supabase-backed)
+# Jeevansaaz — React + FastAPI Admin MVP
 
-This build moves the application API from the Cloudflare Worker starter to Python FastAPI while retaining the existing Supabase project and its current tables (`services`, `service_prices`, `availability_slots`, `bookings`). The React homepage is based on the latest approved divine homepage build.
+This update adds an admin workspace at `/admin` with login, overview metrics, service creation/activation, INR/USD pricing, manual availability slots, booking status actions, and business contact settings display. The existing React customer website and Supabase project are retained.
 
-## Stack
-- React + TypeScript + Vite frontend
-- Python FastAPI backend
-- Existing Supabase PostgreSQL via Supabase REST API (service-role key is server-side only)
-- Cloudflare can continue handling DNS/SSL; frontend can be deployed to Cloudflare Pages and API to Render Free.
+## Deploy the update to the existing GitHub repository
+1. Extract this ZIP.
+2. Copy the contents of `jeevansaaz-react-fastapi-mvp/` over the matching project folder in your local Git repository. Do not replace `.git`.
+3. Review changes, then run `git add .`, `git commit -m "Add Jeevansaaz admin management"`, and `git push`.
+4. Render should redeploy the backend from the existing repository. Confirm the service's Root Directory points to the folder containing `backend/` (in the current repository layout it may be `jeevansaaz-react-fastapi-mvp/backend`).
+5. Cloudflare Pages should rebuild the frontend from its configured frontend root. The admin UI is available at `/admin` (or `/admin/`).
 
-## Local run
-1. Copy `.env.example` to `.env` and fill Supabase URL, service role key, admin email/password, and a random `ADMIN_JWT_SECRET` (32+ chars).
-2. Run backend in one terminal:
-   ```bash
-   cd backend
-   python -m venv .venv
-   # Windows: .venv\Scripts\activate ; macOS/Linux: source .venv/bin/activate
-   pip install -r requirements.txt
-   uvicorn app.main:app --reload --port 8000
-   ```
-3. Run frontend in another terminal:
-   ```bash
-   cd frontend
-   npm install
-   npm run dev
-   ```
-4. Open `http://localhost:5173`; API docs at `http://localhost:8000/docs`.
+## Environment variables
+Backend (Render):
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY` (server-side only)
+- `ADMIN_EMAIL`
+- `ADMIN_PASSWORD`
+- `ADMIN_JWT_SECRET` (32+ random characters)
+- `FRONTEND_ORIGIN` (exact Cloudflare Pages origin; comma-separated origins are accepted)
+- Optional: `WHATSAPP_NUMBER` (defaults to the provided Jeevansaaz Business contact number), `BUSINESS_EMAIL`
 
-## Deploy on free tiers
-### API (Render)
-- Create a new Web Service from this repository. Root directory: `backend`.
-- Build command: `pip install -r requirements.txt`
-- Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-- Add environment variables from `.env.example`; set `FRONTEND_ORIGIN` to the exact Cloudflare Pages URL.
-- Render free instances may sleep when idle and have cold starts/usage limits. This is suitable for early testing, not uptime guarantees.
-### Frontend (Cloudflare Pages)
-- Connect repository; root directory `frontend`.
-- Build command `npm run build`; output directory `dist`.
-- Add `VITE_API_URL` with the deployed Render API URL.
-- Add the final Pages custom domain after domain purchase.
+Frontend (Cloudflare Pages):
+- `VITE_API_URL=https://jeevansaaz-dev.onrender.com` (use the actual Render service URL)
 
-## What is wired in this MVP
-- Public service list and pricing read from Supabase `services` + `service_prices`.
-- Booking request insert into existing `bookings` table with pending/unpaid state.
-- Admin password login using server-side environment secrets and signed 8-hour bearer token.
-- Protected admin booking list and booking status update endpoint.
-- Customer local time is converted to an ISO timestamp by the browser; the current database schema stores the requested date only.
+## Important limitations
+- Payment checkout/webhooks are not implemented. Booking requests remain unpaid; never mark a booking paid manually as proof of payment.
+- WhatsApp Business number is shown as contact configuration only. Automated messages require Meta WhatsApp Cloud API credentials and approved templates where applicable.
+- The settings screen currently displays backend environment-configured contact values; change `WHATSAPP_NUMBER` / `BUSINESS_EMAIL` in Render and redeploy. It does not yet persist settings from the browser.
+- Availability slots are managed in the admin UI, but customer booking currently still submits a preferred date rather than reserving a specific slot. Slot locking/double-booking prevention is a subsequent required change before taking live appointments.
+- Verify database columns and permissions against the live Supabase schema. The API expects `services` columns `id,slug,name,description,active,created_at`; `service_prices` columns `id,service_id,duration_minutes,currency,amount_minor,active`; `availability_slots` columns `id,starts_at,ends_at,timezone,is_available`; and the existing booking columns used by the current API.
+- Free Render services may sleep when idle and are not an uptime guarantee.
+- Admin auth is a simple environment-secret login with signed 8-hour bearer token. Add rate limiting, audit logging and further hardening before handling substantial customer data.
 
-## Important limitations (not yet live-payment production-ready)
-- Payment checkout and webhook verification are not implemented; no payment is collected. Booking stays `unpaid`.
-- Admin UI currently provides login and booking list; service/price/availability CRUD screens still need to be connected.
-- Current booking request stores preferred date, not an allocated `availability_slots.slot_id`. Manual slot selection and double-booking prevention need the next implementation pass.
-- Email and WhatsApp notifications are not configured.
-- Admin login needs rate limiting, audit logs, password reset and stronger production hardening before launch.
-- Verify Supabase RLS and service-role grants. Never expose `SUPABASE_SERVICE_ROLE_KEY` in frontend variables (`VITE_*`) or Git.
-
-## Existing Supabase tables expected
-The API expects the schema previously created for `services`, `service_prices`, `availability_slots`, and `bookings`. It does not create or modify tables automatically.
+## Local development
+Backend: `cd backend`, create/activate a venv, `pip install -r requirements.txt`, then `uvicorn app.main:app --reload --port 8000`.
+Frontend: `cd frontend`, `npm install`, then `npm run dev`.

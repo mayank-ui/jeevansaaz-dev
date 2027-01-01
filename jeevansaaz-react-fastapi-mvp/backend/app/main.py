@@ -41,7 +41,7 @@ async def sb(method: str, path: str, *, params=None, body=None):
     if not SUPABASE_URL or not SUPABASE_KEY:
         raise HTTPException(status_code=503, detail="Supabase is not configured. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to the API host environment.")
     headers={"apikey":SUPABASE_KEY,"Authorization":f"Bearer {SUPABASE_KEY}","Content-Type":"application/json","Accept":"application/json"}
-    if method in ("POST", "PATCH"): headers["Prefer"]="return=representation"
+    if method in ("POST", "PATCH"): headers["Prefer"]="resolution=merge-duplicates,return=representation" if method == "POST" and path == "service_prices" else "return=representation"
     async with httpx.AsyncClient(timeout=20) as client:
         r=await client.request(method, f"{SUPABASE_URL}/rest/v1/{path}", headers=headers, params=params, json=body)
     if r.status_code >= 400:
@@ -125,3 +125,88 @@ async def update_booking(booking_id: str,payload: StatusPayload,_: str=Depends(a
     rows=await sb("PATCH",f"bookings",params={"id":f"eq.{booking_id}","select":"id,status"},body={"status":payload.status})
     if not rows: raise HTTPException(status_code=404,detail="Booking not found.")
     return rows[0]
+
+
+# Admin management APIs: services, pricing, availability and business settings.
+class ServicePayload(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    slug: str = Field(min_length=2, max_length=140, pattern=r"^[a-z0-9-]+$")
+    description: str = Field(default="", max_length=2000)
+    active: bool = True
+
+class PricePayload(BaseModel):
+    duration_minutes: int = Field(ge=15, le=240)
+    currency: str = Field(pattern="^(INR|USD)$")
+    amount_minor: int = Field(ge=1)
+    active: bool = True
+
+class SlotPayload(BaseModel):
+    starts_at: datetime
+    ends_at: datetime
+    timezone: str = Field(min_length=2, max_length=80)
+    is_available: bool = True
+
+class SettingsPayload(BaseModel):
+    whatsapp_number: str = Field(min_length=7, max_length=30)
+    business_email: str | None = Field(default=None, max_length=254)
+
+@app.get("/api/admin/overview")
+async def admin_overview(_: str=Depends(admin_required)):
+    bookings=await sb("GET","bookings",params={"select":"id,status,payment_status,amount_minor,currency","limit":"1000"})
+    services=await sb("GET","services",params={"select":"id,active"})
+    slots=await sb("GET","availability_slots",params={"select":"id,is_available","is_available":"eq.true"})
+    return {"total_bookings":len(bookings),"pending_bookings":sum(1 for x in bookings if x.get("status")=="pending"),"paid_bookings":sum(1 for x in bookings if x.get("payment_status")=="paid"),"active_services":sum(1 for x in services if x.get("active")),"available_slots":len(slots)}
+
+@app.get("/api/admin/services")
+async def admin_services(_: str=Depends(admin_required)):
+    services=await sb("GET","services",params={"select":"id,slug,name,description,active,created_at","order":"created_at.asc"})
+    prices=await sb("GET","service_prices",params={"select":"id,service_id,duration_minutes,currency,amount_minor,active"})
+    for service in services:
+        service["prices"]=[x for x in prices if x["service_id"]==service["id"]]
+    return services
+
+@app.post("/api/admin/services",status_code=201)
+async def create_service(payload: ServicePayload,_: str=Depends(admin_required)):
+    rows=await sb("POST","services",params={"select":"id,slug,name,description,active"},body=payload.model_dump())
+    if not rows: raise HTTPException(status_code=502,detail="Service was not created.")
+    return rows[0]
+
+@app.patch("/api/admin/services/{service_id}")
+async def edit_service(service_id: str,payload: ServicePayload,_: str=Depends(admin_required)):
+    rows=await sb("PATCH","services",params={"id":f"eq.{service_id}","select":"id,slug,name,description,active"},body=payload.model_dump())
+    if not rows: raise HTTPException(status_code=404,detail="Service not found.")
+    return rows[0]
+
+@app.post("/api/admin/services/{service_id}/prices",status_code=201)
+async def save_service_price(service_id: str,payload: PricePayload,_: str=Depends(admin_required)):
+    service=await sb("GET","services",params={"select":"id","id":f"eq.{service_id}","limit":"1"})
+    if not service: raise HTTPException(status_code=404,detail="Service not found.")
+    body={"service_id":service_id,**payload.model_dump()}
+    existing=await sb("GET","service_prices",params={"select":"id","service_id":f"eq.{service_id}","duration_minutes":f"eq.{payload.duration_minutes}","currency":f"eq.{payload.currency}","limit":"1"})
+    if existing:
+        rows=await sb("PATCH","service_prices",params={"id":f"eq.{existing[0]['id']}","select":"id,service_id,duration_minutes,currency,amount_minor,active"},body=payload.model_dump())
+    else:
+        rows=await sb("POST","service_prices",params={"select":"id,service_id,duration_minutes,currency,amount_minor,active"},body=body)
+    return rows[0] if rows else {"saved":True}
+
+@app.get("/api/admin/slots")
+async def admin_slots(_: str=Depends(admin_required)):
+    return await sb("GET","availability_slots",params={"select":"id,starts_at,ends_at,timezone,is_available","order":"starts_at.asc","limit":"300"})
+
+@app.post("/api/admin/slots",status_code=201)
+async def create_slot(payload: SlotPayload,_: str=Depends(admin_required)):
+    if payload.ends_at <= payload.starts_at: raise HTTPException(status_code=400,detail="End time must be after start time.")
+    rows=await sb("POST","availability_slots",params={"select":"id,starts_at,ends_at,timezone,is_available"},body={**payload.model_dump(),"starts_at":payload.starts_at.isoformat(),"ends_at":payload.ends_at.isoformat()})
+    return rows[0] if rows else {"created":True}
+
+@app.patch("/api/admin/slots/{slot_id}")
+async def update_slot(slot_id: str,payload: dict,_: str=Depends(admin_required)):
+    allowed={k:v for k,v in payload.items() if k in {"is_available"}}
+    if not allowed: raise HTTPException(status_code=400,detail="No supported slot changes supplied.")
+    rows=await sb("PATCH","availability_slots",params={"id":f"eq.{slot_id}","select":"id,is_available"},body=allowed)
+    if not rows: raise HTTPException(status_code=404,detail="Slot not found.")
+    return rows[0]
+
+@app.get("/api/admin/settings")
+def admin_settings(_: str=Depends(admin_required)):
+    return {"whatsapp_number":os.getenv("WHATSAPP_NUMBER","+917428452286"),"business_email":os.getenv("BUSINESS_EMAIL","")}
