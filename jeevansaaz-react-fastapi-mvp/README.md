@@ -34,3 +34,28 @@ Frontend (Cloudflare Pages):
 ## Local development
 Backend: `cd backend`, create/activate a venv, `pip install -r requirements.txt`, then `uvicorn app.main:app --reload --port 8000`.
 Frontend: `cd frontend`, `npm install`, then `npm run dev`.
+
+
+## Approved website design and deployment
+
+The public React experience follows the approved Jeevansaaz editorial direction: midnight mauve hero, Dr. Shalini's red-saree portrait, three reading categories, Card of the Day, Pick a Card, guide introduction and dark footer. The admin dashboard is served separately at `/admin` and `/admin/` from the same Vite build.
+
+### Cloudflare Pages settings
+
+- Production branch: `main`
+- Root directory: `jeevansaaz-react-fastapi-mvp/frontend` (if this folder is the repository root, use `frontend`)
+- Build command: `npm run build`
+- Build output directory: `dist`
+- Build environment variable: `VITE_API_URL=https://jeevansaaz-dev.onrender.com` (replace only if the Render service URL changes)
+
+### Render environment
+
+Set `FRONTEND_ORIGIN` to `https://jeevansaaz-dev.pages.dev`. The backend also explicitly allows the current Pages and legacy Worker origins plus localhost for development. Keep Supabase service-role key, admin password and JWT secret only in Render environment variables; never put them in frontend files or Git.
+
+### First admin setup
+
+Open `https://jeevansaaz-dev.pages.dev/admin`. Sign in using the `ADMIN_EMAIL` and `ADMIN_PASSWORD` configured privately in Render. Create the three reading services and add their INR/USD prices in Services & pricing. Until service records and prices are configured, the public booking request cannot be completed against Supabase.
+
+### Current integration boundary
+
+Booking requests are recorded as pending/unpaid. Payment gateway verification, automated WhatsApp delivery and email delivery are not enabled in this package. Do not represent a request as a confirmed or paid appointment until those integrations are implemented and verified.
