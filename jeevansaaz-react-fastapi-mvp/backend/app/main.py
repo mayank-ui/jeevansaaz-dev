@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from typing import Any
 import httpx
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Header, Depends
+from fastapi import FastAPI, HTTPException, Header, Depends, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, Field
 
@@ -13,6 +13,14 @@ SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
 ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "").strip().lower()
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
 JWT_SECRET = os.getenv("ADMIN_JWT_SECRET", "")
+META_PHONE_NUMBER_ID = os.getenv("META_PHONE_NUMBER_ID", "").strip()
+META_ACCESS_TOKEN = os.getenv("META_ACCESS_TOKEN", "").strip()
+META_VERIFY_TOKEN = os.getenv("META_VERIFY_TOKEN", "").strip()
+META_GRAPH_VERSION = os.getenv("META_GRAPH_VERSION", "v21.0").strip()
+ADMIN_WHATSAPP_NUMBER = os.getenv("ADMIN_WHATSAPP_NUMBER", "").strip()
+WHATSAPP_CUSTOMER_TEMPLATE = os.getenv("WHATSAPP_CUSTOMER_TEMPLATE", "booking_request_received").strip()
+WHATSAPP_ADMIN_TEMPLATE = os.getenv("WHATSAPP_ADMIN_TEMPLATE", "new_booking_alert").strip()
+WHATSAPP_CONFIRMED_TEMPLATE = os.getenv("WHATSAPP_CONFIRMED_TEMPLATE", "booking_confirmed").strip()
 FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "https://jeevansaaz-dev.pages.dev,https://jeevansaaz-web.mayank-kit2012.workers.dev,http://localhost:5173")
 
 app = FastAPI(title="Jeevansaaz API", version="2.0.0", description="React + FastAPI booking API for Jeevansaaz")
@@ -78,6 +86,20 @@ def admin_required(authorization: str | None = Header(default=None)):
     except Exception: raise HTTPException(status_code=401, detail="Session expired or invalid. Please sign in again.")
     return ADMIN_EMAIL
 
+
+async def send_whatsapp_template(to_number: str, template_name: str, parameters: list[str]) -> bool:
+    """Send an approved WhatsApp Cloud API template. Missing credentials fail closed."""
+    if not (META_PHONE_NUMBER_ID and META_ACCESS_TOKEN and to_number and template_name):
+        return False
+    url=f"https://graph.facebook.com/{META_GRAPH_VERSION}/{META_PHONE_NUMBER_ID}/messages"
+    body={"messaging_product":"whatsapp","to":"".join(ch for ch in to_number if ch.isdigit()),"type":"template","template":{"name":template_name,"language":{"code":"en"},"components":[{"type":"body","parameters":[{"type":"text","text":str(v)[:500]} for v in parameters]}]}}
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            response=await client.post(url,headers={"Authorization":f"Bearer {META_ACCESS_TOKEN}","Content-Type":"application/json"},json=body)
+        return response.is_success
+    except Exception:
+        return False
+
 @app.get("/health")
 async def health():
     configured=bool(SUPABASE_URL and SUPABASE_KEY)
@@ -112,7 +134,12 @@ async def create_booking(payload: BookingCreate):
     ref="JVS-"+"".join(secrets.choice(string.ascii_uppercase+string.digits) for _ in range(8))
     row={"service":service["name"],"duration_minutes":price["duration_minutes"],"currency":payload.currency,"amount_minor":price["amount_minor"],"customer_name":payload.customer_name.strip(),"email":str(payload.email).lower(),"phone":payload.phone.strip(),"preferred_date":payload.scheduled_at.date().isoformat(),"question":payload.notes,"status":"pending","payment_status":"unpaid"}
     created=await sb("POST","bookings",params={"select":"id,created_at"},body=row)
-    return {"reference":f"JVS-{str(created[0].get('id', ''))[:8].upper()}" if created else ref,"customer_name":row["customer_name"],"service_name":service["name"],"currency":row["currency"],"amount_minor":row["amount_minor"],"scheduled_at_utc":payload.scheduled_at.astimezone(timezone.utc).isoformat(),"customer_timezone":payload.customer_timezone,"status":"pending","payment_status":"unpaid","message":"Booking request received. Our team will contact you to confirm availability.","payment_mode":"not_configured","database_booking_id":created[0].get("id") if created else None}
+    booking_ref=f"JVS-{str(created[0].get('id', ''))[:8].upper()}" if created else ref
+    date_text=payload.scheduled_at.astimezone(timezone.utc).strftime("%d %b %Y %H:%M UTC")
+    # Notifications are best-effort: booking creation must not fail if Meta is not configured yet.
+    await send_whatsapp_template(payload.phone,WHATSAPP_CUSTOMER_TEMPLATE,[row["customer_name"],service["name"],date_text,booking_ref])
+    await send_whatsapp_template(ADMIN_WHATSAPP_NUMBER,WHATSAPP_ADMIN_TEMPLATE,[row["customer_name"],service["name"],date_text,booking_ref])
+    return {"reference":booking_ref,"customer_name":row["customer_name"],"service_name":service["name"],"currency":row["currency"],"amount_minor":row["amount_minor"],"scheduled_at_utc":payload.scheduled_at.astimezone(timezone.utc).isoformat(),"customer_timezone":payload.customer_timezone,"status":"pending","payment_status":"unpaid","message":"Booking request received. Online payment is coming soon; our team will contact you with alternative payment methods.","payment_mode":"coming_soon","database_booking_id":created[0].get("id") if created else None}
 
 @app.post("/api/admin/login")
 def admin_login(payload: LoginPayload):
@@ -128,8 +155,12 @@ async def admin_bookings(_: str=Depends(admin_required)):
 
 @app.patch("/api/admin/bookings/{booking_id}")
 async def update_booking(booking_id: str,payload: StatusPayload,_: str=Depends(admin_required)):
+    existing=await sb("GET","bookings",params={"id":f"eq.{booking_id}","select":"id,customer_name,phone,service,preferred_date","limit":"1"})
+    if not existing: raise HTTPException(status_code=404,detail="Booking not found.")
     rows=await sb("PATCH",f"bookings",params={"id":f"eq.{booking_id}","select":"id,status"},body={"status":payload.status})
-    if not rows: raise HTTPException(status_code=404,detail="Booking not found.")
+    if payload.status=="confirmed":
+        b=existing[0]
+        await send_whatsapp_template(b.get("phone", ""),WHATSAPP_CONFIRMED_TEMPLATE,[b.get("customer_name", "Customer"),b.get("service", "Personal reading"),str(b.get("preferred_date", ""))])
     return rows[0]
 
 
@@ -216,3 +247,15 @@ async def update_slot(slot_id: str,payload: dict,_: str=Depends(admin_required))
 @app.get("/api/admin/settings")
 def admin_settings(_: str=Depends(admin_required)):
     return {"whatsapp_number":os.getenv("WHATSAPP_NUMBER","+917428452286"),"business_email":os.getenv("BUSINESS_EMAIL","")}
+
+@app.get("/api/whatsapp/webhook")
+async def whatsapp_webhook_verify(hub_mode: str | None = Query(default=None, alias="hub.mode"), hub_verify_token: str | None = Query(default=None, alias="hub.verify_token"), hub_challenge: str | None = Query(default=None, alias="hub.challenge")):
+    # Meta sends hub.mode, hub.verify_token and hub.challenge; aliases are supported below.
+    if hub_mode == "subscribe" and META_VERIFY_TOKEN and hmac.compare_digest(hub_verify_token or "", META_VERIFY_TOKEN):
+        return int(hub_challenge or "0")
+    raise HTTPException(status_code=403,detail="WhatsApp webhook verification failed.")
+
+@app.post("/api/whatsapp/webhook")
+async def whatsapp_webhook(payload: dict[str, Any]):
+    # Delivery/read/payment events can be extended here; acknowledge Meta promptly.
+    return {"received": True}
