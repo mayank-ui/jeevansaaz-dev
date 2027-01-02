@@ -20,3 +20,53 @@
 @media(max-width:1000px){.admin-stat-grid{grid-template-columns:repeat(3,1fr)}.admin-app{grid-template-columns:210px minmax(0,1fr)}}@media(max-width:700px){.admin-app{display:block}.admin-sidebar{position:relative;height:auto;min-height:0;padding:12px}.admin-logo{padding:3px 5px 12px}.admin-sidebar nav{display:flex;overflow:auto}.admin-sidebar nav button{white-space:nowrap;padding:9px;font-size:9px}.admin-sidebar nav button i{display:none}.admin-nav-caption,.admin-sidebar-bottom{display:none}.admin-main{padding:22px 14px}.admin-topbar{align-items:flex-start;flex-direction:column}.admin-topbar h1{font-size:29px}.admin-stat-grid{grid-template-columns:repeat(2,1fr)}.admin-welcome{padding:20px}.admin-welcome h2{font-size:21px}.admin-form-grid{grid-template-columns:1fr}.admin-form-grid .span-all{grid-column:auto}.admin-booking-row{align-items:flex-start;flex-direction:column}.admin-booking-meta{text-align:left}.admin-booking-meta>div{justify-content:flex-start;flex-wrap:wrap}.admin-footer{flex-direction:column}.admin-login-card{padding:30px 22px}}
 .result-top-actions{display:flex;gap:12px;flex-wrap:wrap}.journal-entry{padding:14px 0;border-top:1px solid #eee8ef}.journal-entry b{font:400 14px 'Playfair Display';color:#4c4051}.journal-entry p{font-size:10px;line-height:1.7;color:#7b7280}.journal-entry small{font-size:9px;color:#9a8058}
 .wordmark,.footer-wordmark{display:inline-grid;grid-template-columns:24px auto;align-items:center;column-gap:7px}.wordmark .brand-mark,.footer-wordmark .brand-mark{width:24px;height:24px;grid-row:span 2}.wordmark span,.footer-wordmark span{text-align:left}.wordmark{font-size:17px}.footer-wordmark{font-size:17px}
+
+/* Editorial layout refinement: restore generous section rhythm on desktop and mobile. */
+.editorial-hero{min-height:520px;padding-top:64px;padding-bottom:62px}
+.hero-portrait-wrap{height:390px}
+.hero-portrait{height:340px;width:min(100%,255px)}
+.readings-section{padding-top:86px;padding-bottom:88px}
+.reading-cards{margin-top:42px}
+.reading-card{min-height:255px}
+.daily-section{padding-top:68px;padding-bottom:68px}
+.daily-inner{min-height:250px}
+.daily-tarot-card{width:150px;height:210px}
+.pick-section{padding-top:88px;padding-bottom:92px}
+.pick-grid{gap:22px}
+.pick-tarot-card{width:118px;height:166px}
+.experience-section{padding-top:92px;padding-bottom:96px}
+.about-section{min-height:440px}
+.about-image-frame img{min-height:420px;max-height:520px}
+.about-copy{padding-top:58px;padding-bottom:58px}
+.booking-amount{padding:12px 14px;background:#f0edf2;border:1px solid #e3dbe4;color:#514553;font-size:12px!important}
+.payment-coming{border-radius:4px}
+@media(max-width:650px){
+ .editorial-hero{min-height:0;padding-top:48px;padding-bottom:42px}
+ .hero-portrait-wrap{height:320px}
+ .hero-portrait{height:285px}
+ .readings-section{padding-top:60px;padding-bottom:64px}
+ .reading-card{min-height:210px}
+ .daily-section{padding-top:48px;padding-bottom:48px}
+ .daily-inner{min-height:220px}
+ .pick-section{padding-top:62px;padding-bottom:68px}
+ .experience-section{padding-top:64px;padding-bottom:68px}
+ .about-section{min-height:0}
+ .about-image-frame img{min-height:320px;max-height:390px}
+ .experience-layout{grid-template-columns:1fr}
+ .experience-side,.experience-main{padding:18px}
+ .experience-bottom{grid-template-columns:1fr}
+ .library-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* Three-card spread: richer deck-like fan presentation inspired by classic tarot decks. */
+.three-card-fan{display:flex;justify-content:center;align-items:center;gap:clamp(2px,1.5vw,18px);min-height:260px;padding:24px 8px 14px;position:relative;isolation:isolate}
+.three-card-fan:before{content:'';position:absolute;z-index:-1;width:min(76%,560px);height:180px;top:25px;left:50%;transform:translateX(-50%);background:radial-gradient(ellipse,#6d4b6320,transparent 68%)}
+.three-card-fan .draw-card{width:clamp(95px,13vw,145px);flex:0 1 145px;transform-origin:50% 115%;transition:transform .35s,box-shadow .35s}
+.three-card-fan .draw-card:nth-child(1){transform:rotate(-9deg) translateY(10px)}
+.three-card-fan .draw-card:nth-child(2){transform:translateY(-5px)}
+.three-card-fan .draw-card:nth-child(3){transform:rotate(9deg) translateY(10px)}
+.three-card-fan .draw-card:not(:disabled):hover{transform:translateY(-14px) rotate(0deg);z-index:2}
+.three-card-fan .draw-card.flipped{transform:translateY(-8px) rotate(0deg);z-index:3}
+.three-card-fan .draw-card-back{background:repeating-conic-gradient(from 0deg at 50% 48%,#ffffff0c 0deg 8deg,transparent 8deg 16deg),linear-gradient(145deg,#4b263b,#281827);border:1px solid #d4b77b;border-radius:5px}
+.three-card-fan .draw-card-back span{width:54px;height:54px;display:grid;place-items:center;border:1px solid #c9a96b;border-radius:50%;font-size:30px}
+@media(max-width:650px){.three-card-fan{min-height:205px;gap:0;padding-left:0;padding-right:0}.three-card-fan .draw-card{width:clamp(86px,29vw,116px);flex-basis:116px}.three-card-fan .draw-card:nth-child(1){transform:rotate(-7deg) translateY(8px)}.three-card-fan .draw-card:nth-child(3){transform:rotate(7deg) translateY(8px)}}
