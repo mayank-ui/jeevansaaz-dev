@@ -1,4 +1,4 @@
-import os, time, json, hmac, hashlib, base64, secrets, string
+import os, time, json, hmac, hashlib, base64, secrets, string, logging
 from datetime import datetime, timezone
 from typing import Any
 import httpx
@@ -8,6 +8,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, Field
 
 load_dotenv()
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("jeevansaaz.whatsapp")
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
 ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "").strip().lower()
@@ -89,16 +91,35 @@ def admin_required(authorization: str | None = Header(default=None)):
 
 
 async def send_whatsapp_template(to_number: str, template_name: str, parameters: list[str]) -> bool:
-    """Send an approved WhatsApp Cloud API template. Missing credentials fail closed."""
-    if not (META_PHONE_NUMBER_ID and META_ACCESS_TOKEN and to_number and template_name):
+    """Send an approved WhatsApp Cloud API template and log safe delivery diagnostics."""
+    missing = [name for name, value in (
+        ("META_PHONE_NUMBER_ID", META_PHONE_NUMBER_ID),
+        ("META_ACCESS_TOKEN", META_ACCESS_TOKEN),
+        ("recipient number", to_number),
+        ("template name", template_name),
+    ) if not value]
+    if missing:
+        logger.warning("WhatsApp send skipped; missing configuration: %s", ", ".join(missing))
+        return False
+    recipient = "".join(ch for ch in to_number if ch.isdigit())
+    if len(recipient) < 8:
+        logger.warning("WhatsApp send skipped; recipient number format is invalid (digits=%s)", len(recipient))
         return False
     url=f"https://graph.facebook.com/{META_GRAPH_VERSION}/{META_PHONE_NUMBER_ID}/messages"
-    body={"messaging_product":"whatsapp","to":"".join(ch for ch in to_number if ch.isdigit()),"type":"template","template":{"name":template_name,"language":{"code":"en"},"components":[{"type":"body","parameters":[{"type":"text","text":str(v)[:500]} for v in parameters]}]}}
+    body={"messaging_product":"whatsapp","to":recipient,"type":"template","template":{"name":template_name,"language":{"code":"en"},"components":[{"type":"body","parameters":[{"type":"text","text":str(v)[:500]} for v in parameters]}]}}
     try:
         async with httpx.AsyncClient(timeout=15) as client:
             response=await client.post(url,headers={"Authorization":f"Bearer {META_ACCESS_TOKEN}","Content-Type":"application/json"},json=body)
-        return response.is_success
-    except Exception:
+        if response.is_success:
+            data=response.json()
+            message_id=(data.get("messages") or [{}])[0].get("id", "unknown")
+            logger.info("WhatsApp API accepted template '%s' for recipient ending %s; message_id=%s", template_name, recipient[-4:], message_id)
+            return True
+        # Meta error body contains diagnostic codes/messages, but never log request headers or access token.
+        logger.error("WhatsApp API rejected template '%s' for recipient ending %s; status=%s; response=%s", template_name, recipient[-4:], response.status_code, response.text[:1500])
+        return False
+    except Exception as exc:
+        logger.exception("WhatsApp request failed for template '%s' (recipient ending %s): %s", template_name, recipient[-4:], type(exc).__name__)
         return False
 
 @app.get("/health")
