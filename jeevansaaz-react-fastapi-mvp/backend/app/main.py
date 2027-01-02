@@ -39,6 +39,7 @@ class BookingCreate(BaseModel):
     country: str = Field(min_length=2, max_length=80)
     service_id: str
     currency: str = Field(pattern="^(INR|USD)$")
+    duration_minutes: int = Field(default=30, ge=15, le=240)
     scheduled_at: datetime
     customer_timezone: str = Field(min_length=2, max_length=80)
     notes: str | None = Field(default=None, max_length=2000)
@@ -127,9 +128,8 @@ async def create_booking(payload: BookingCreate):
     service_rows=await sb("GET","services",params={"select":"id,name,active","id":f"eq.{payload.service_id}","limit":"1"})
     if not service_rows or not service_rows[0].get("active"): raise HTTPException(status_code=404,detail="Service not found or inactive.")
     service=service_rows[0]
-    prices=await sb("GET","service_prices",params={"select":"duration_minutes,currency,amount_minor,active","service_id":f"eq.{payload.service_id}","currency":f"eq.{payload.currency}","active":"eq.true"})
+    prices=await sb("GET","service_prices",params={"select":"duration_minutes,currency,amount_minor,active","service_id":f"eq.{payload.service_id}","currency":f"eq.{payload.currency}","duration_minutes":f"eq.{payload.duration_minutes}","active":"eq.true"})
     if not prices: raise HTTPException(status_code=400,detail="No active price is configured for this service and currency.")
-    # MVP uses the first active duration/price; the UI will show the configured primary duration.
     price=prices[0]
     ref="JVS-"+"".join(secrets.choice(string.ascii_uppercase+string.digits) for _ in range(8))
     row={"service":service["name"],"duration_minutes":price["duration_minutes"],"currency":payload.currency,"amount_minor":price["amount_minor"],"customer_name":payload.customer_name.strip(),"email":str(payload.email).lower(),"phone":payload.phone.strip(),"preferred_date":payload.scheduled_at.date().isoformat(),"question":payload.notes,"status":"pending","payment_status":"unpaid"}
@@ -139,7 +139,7 @@ async def create_booking(payload: BookingCreate):
     # Notifications are best-effort: booking creation must not fail if Meta is not configured yet.
     await send_whatsapp_template(payload.phone,WHATSAPP_CUSTOMER_TEMPLATE,[row["customer_name"],service["name"],date_text,booking_ref])
     await send_whatsapp_template(ADMIN_WHATSAPP_NUMBER,WHATSAPP_ADMIN_TEMPLATE,[row["customer_name"],service["name"],date_text,booking_ref])
-    return {"reference":booking_ref,"customer_name":row["customer_name"],"service_name":service["name"],"currency":row["currency"],"amount_minor":row["amount_minor"],"scheduled_at_utc":payload.scheduled_at.astimezone(timezone.utc).isoformat(),"customer_timezone":payload.customer_timezone,"status":"pending","payment_status":"unpaid","message":"Booking request received. Online payment is coming soon; our team will contact you with alternative payment methods.","payment_mode":"coming_soon","database_booking_id":created[0].get("id") if created else None}
+    return {"reference":booking_ref,"customer_name":row["customer_name"],"service_name":service["name"],"currency":row["currency"],"amount_minor":row["amount_minor"],"scheduled_at_utc":payload.scheduled_at.astimezone(timezone.utc).isoformat(),"customer_timezone":payload.customer_timezone,"status":"pending","payment_status":"unpaid","message":"Booking request received. Our team will contact you to confirm availability, then share a secure payment link.","payment_mode":"manual_until_gateway_enabled","database_booking_id":created[0].get("id") if created else None}
 
 @app.post("/api/admin/login")
 def admin_login(payload: LoginPayload):
